@@ -30,7 +30,7 @@ func listCommand() *cli.Command {
 		Usage: "List local virtual machines",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 0 {
-				return fmt.Errorf("usage: svm ls")
+				return &commandError{message: "The ls command does not accept arguments.", usage: "svm ls"}
 			}
 
 			machines, err := listMachines(ctx)
@@ -48,21 +48,17 @@ func listMachines(ctx context.Context) ([]machine, error) {
 	cmd.Stderr = &stderr
 	data, err := cmd.Output()
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if execErr, ok := err.(*exec.Error); ok && execErr.Err == exec.ErrNotFound {
-			return nil, fmt.Errorf("smolvm is not installed or not on PATH")
-		}
-		if detail := strings.TrimSpace(stderr.String()); detail != "" {
-			return nil, fmt.Errorf("list smolvm machines: %w: %s", err, detail)
-		}
-		return nil, fmt.Errorf("list smolvm machines: %w", err)
+		return nil, smolvmError(ctx, "Could not list VMs.", err, stderr.String())
 	}
 
 	var machines []machine
 	if err := json.Unmarshal(data, &machines); err != nil {
-		return nil, fmt.Errorf("decode smolvm machine list: %w", err)
+		return nil, &commandError{
+			message: "Could not read the VM list returned by smolvm.",
+			hint:    "Run `smolvm machine ls --json` to inspect the response.",
+			detail:  err.Error(),
+			cause:   err,
+		}
 	}
 	return machines, nil
 }
