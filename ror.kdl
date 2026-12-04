@@ -1,0 +1,5 @@
+default task=run
+
+task run {
+  cmd "go run ./cmd/svm"
+}
