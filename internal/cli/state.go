@@ -11,11 +11,14 @@ import (
 )
 
 func machineStateCommand(name, action, targetState string) *cli.Command {
-	return &cli.Command{
+	command := &cli.Command{
 		Name:      name,
 		Usage:     fmt.Sprintf("%s a virtual machine if it is not already %s", strings.ToUpper(action[:1])+action[1:], targetState),
 		ArgsUsage: "<name>",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			if name == "up" && cmd.Bool("new") {
+				return createMachine(ctx, cmd)
+			}
 			if cmd.Args().Len() != 1 || strings.TrimSpace(cmd.Args().First()) == "" {
 				message := "Missing VM name."
 				if cmd.Args().Len() > 1 {
@@ -51,15 +54,27 @@ func machineStateCommand(name, action, targetState string) *cli.Command {
 				}
 			}
 
-			process := exec.CommandContext(ctx, "smolvm", "machine", action, "--name", machineName)
-			process.Stdout = cmd.Writer
-			var stderr bytes.Buffer
-			process.Stderr = &stderr
-			if err := process.Run(); err != nil {
-				return smolvmError(ctx, fmt.Sprintf("Could not %s VM %q.", action, machineName), err, stderr.String())
-			}
-			_, err = fmt.Fprint(cmd.ErrWriter, stderr.String())
-			return err
+			return runMachine(ctx, cmd, action, machineName)
 		},
 	}
+	if name == "up" {
+		command.ArgsUsage = "<name> [image]"
+		command.Flags = []cli.Flag{
+			&cli.BoolFlag{Name: "new", Usage: "Create a new VM from an image, then start it"},
+		}
+	}
+	return command
+}
+
+func runMachine(ctx context.Context, cmd *cli.Command, action, machineName string, options ...string) error {
+	args := append([]string{"machine", action, "--name", machineName}, options...)
+	process := exec.CommandContext(ctx, "smolvm", args...)
+	process.Stdout = cmd.Writer
+	var stderr bytes.Buffer
+	process.Stderr = &stderr
+	if err := process.Run(); err != nil {
+		return smolvmError(ctx, fmt.Sprintf("Could not %s VM %q.", action, machineName), err, stderr.String())
+	}
+	_, err := fmt.Fprint(cmd.ErrWriter, stderr.String())
+	return err
 }
