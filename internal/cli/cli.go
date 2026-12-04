@@ -9,6 +9,7 @@ func New(version string) *cli.Command {
 		Version: version,
 		Commands: []*cli.Command{
 			listCommand(),
+			shellCommand(),
 			machineStateCommand("up", "start", "running"),
 			machineStateCommand("down", "stop", "stopped"),
 		},
