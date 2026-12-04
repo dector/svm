@@ -26,14 +26,24 @@ func machineStateCommand(name, action, targetState string) *cli.Command {
 					hint:    "Run `svm ls` to see available VMs.",
 				}
 			}
-			prompt := inputPrompt{cmd: cmd}
-			machineName, err := prompt.required(cmd.Args().First(), "Name", fmt.Sprintf("svm %s <name>", name), "Run `svm ls` to see available VMs.")
-			if err != nil {
-				return err
+			machineName := cmd.Args().First()
+			if name != "up" {
+				prompt := inputPrompt{cmd: cmd}
+				var err error
+				machineName, err = prompt.required(machineName, "Name", fmt.Sprintf("svm %s <name>", name), "Run `svm ls` to see available VMs.")
+				if err != nil {
+					return err
+				}
 			}
 			machines, err := listMachines(ctx)
 			if err != nil {
 				return err
+			}
+			if name == "up" && strings.TrimSpace(machineName) == "" {
+				machineName, err = selectMachine(ctx, cmd, machines)
+				if err != nil {
+					return err
+				}
 			}
 			var found bool
 			for _, m := range machines {
