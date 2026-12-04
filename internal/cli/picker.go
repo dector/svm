@@ -17,13 +17,18 @@ import (
 )
 
 func selectMachine(ctx context.Context, cmd *cli.Command, machines []machine) (name string, err error) {
+	usage := fmt.Sprintf("svm %s <name>", cmd.Name)
+	title := "Start a VM"
+	if cmd.Name == "shell" {
+		title = "Open a shell"
+	}
 	canceled := func(cause error) error {
 		return &commandError{message: "VM selection canceled.", cause: cause}
 	}
 	inputEnded := func() error {
 		return &commandError{
 			message: "Input ended before a VM was selected.",
-			hint:    "Select a VM interactively, or provide its name with `svm up <name>`.",
+			hint:    fmt.Sprintf("Select a VM interactively, or provide its name with `%s`.", usage),
 			cause:   io.EOF,
 		}
 	}
@@ -41,7 +46,7 @@ func selectMachine(ctx context.Context, cmd *cli.Command, machines []machine) (n
 	if !inputOK || !outputOK || !term.IsTerminal(int(input.Fd())) || !term.IsTerminal(int(output.Fd())) {
 		return "", &commandError{
 			message: "A VM name is required when input or output is not interactive.",
-			usage:   "svm up <name>",
+			usage:   usage,
 			hint:    "Run `svm ls` to see available VMs.",
 		}
 	}
@@ -113,8 +118,8 @@ func selectMachine(ctx context.Context, cmd *cli.Command, machines []machine) (n
 		if query != "" {
 			count = fmt.Sprintf("%d of %d matching", len(filtered), len(machines))
 		}
-		heading := pickerText("  Start a VM  ·  "+count, width)
-		heading = strings.Replace(heading, "Start a VM", style("1", "Start a VM"), 1)
+		heading := pickerText("  "+title+"  ·  "+count, width)
+		heading = strings.Replace(heading, title, style("1", title), 1)
 		heading = strings.Replace(heading, count, style("2;90", count), 1)
 		lines := []string{heading, ""}
 		if len(filtered) == 0 && rows > 0 {

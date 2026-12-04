@@ -21,13 +21,16 @@ func shellCommand() *cli.Command {
 				return &commandError{message: "Expected a VM name and an optional directory.", usage: usage}
 			}
 			prompt := inputPrompt{cmd: cmd}
-			name, err := prompt.required(cmd.Args().First(), "Name", usage, hint)
-			if err != nil {
-				return err
-			}
+			name := cmd.Args().First()
 			machines, err := listMachines(ctx)
 			if err != nil {
 				return err
+			}
+			if strings.TrimSpace(name) == "" {
+				name, err = selectMachine(ctx, cmd, machines)
+				if err != nil {
+					return err
+				}
 			}
 			var target *machine
 			for i := range machines {
