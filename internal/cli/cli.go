@@ -7,5 +7,8 @@ func New(version string) *cli.Command {
 		Name:    "svm",
 		Usage:   "A simple wrapper around the smolvm CLI",
 		Version: version,
+		Commands: []*cli.Command{
+			listCommand(),
+		},
 	}
 }
