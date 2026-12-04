@@ -1,27 +1,29 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	"github.com/urfave/cli/v3"
-	"golang.org/x/term"
 )
 
 func createMachine(ctx context.Context, cmd *cli.Command) error {
-	if cmd.Args().Len() < 1 || cmd.Args().Len() > 2 || strings.TrimSpace(cmd.Args().First()) == "" {
+	if cmd.Args().Len() > 2 {
 		return &commandError{
 			message: "Expected a VM name and an optional image.",
 			usage:   "svm up --new <name> [image]",
 			hint:    "For example: `svm up --new dev alpine:latest`.",
 		}
 	}
-	machineName := cmd.Args().First()
+	prompt := inputPrompt{cmd: cmd}
+	const usage = "svm up --new <name> <image>"
+	const hint = "For example: `svm up --new dev alpine:latest`."
+	machineName, err := prompt.required(cmd.Args().First(), "Name", usage, hint)
+	if err != nil {
+		return err
+	}
 	machines, err := listMachines(ctx)
 	if err != nil {
 		return err
@@ -35,19 +37,9 @@ func createMachine(ctx context.Context, cmd *cli.Command) error {
 		}
 	}
 
-	image := strings.TrimSpace(cmd.Args().Get(1))
-	if cmd.Args().Len() == 1 {
-		image, err = promptImage(cmd)
-		if err != nil {
-			return err
-		}
-	}
-	if image == "" {
-		return &commandError{
-			message: "An image is required to create a VM.",
-			usage:   "svm up --new <name> <image>",
-			hint:    "For example: `svm up --new dev alpine:latest`.",
-		}
+	image, err := prompt.required(strings.TrimSpace(cmd.Args().Get(1)), "Image", usage, hint)
+	if err != nil {
+		return err
 	}
 	if err := verifyImage(ctx, image); err != nil {
 		return err
@@ -63,23 +55,4 @@ func createMachine(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 	return nil
-}
-
-func promptImage(cmd *cli.Command) (string, error) {
-	input, ok := cmd.Reader.(*os.File)
-	if !ok || !term.IsTerminal(int(input.Fd())) {
-		return "", &commandError{
-			message: "An image is required when input is not interactive.",
-			usage:   "svm up --new <name> <image>",
-			hint:    "For example: `svm up --new dev alpine:latest`.",
-		}
-	}
-	if _, err := fmt.Fprint(cmd.ErrWriter, "Image: "); err != nil {
-		return "", err
-	}
-	image, err := bufio.NewReader(input).ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return "", &commandError{message: "Could not read the image name.", detail: err.Error(), cause: err}
-	}
-	return strings.TrimSpace(image), nil
 }

@@ -19,18 +19,18 @@ func machineStateCommand(name, action, targetState string) *cli.Command {
 			if name == "up" && cmd.Bool("new") {
 				return createMachine(ctx, cmd)
 			}
-			if cmd.Args().Len() != 1 || strings.TrimSpace(cmd.Args().First()) == "" {
-				message := "Missing VM name."
-				if cmd.Args().Len() > 1 {
-					message = "Expected exactly one VM name."
-				}
+			if cmd.Args().Len() > 1 {
 				return &commandError{
-					message: message,
+					message: "Expected exactly one VM name.",
 					usage:   fmt.Sprintf("svm %s <name>", name),
 					hint:    "Run `svm ls` to see available VMs.",
 				}
 			}
-			machineName := cmd.Args().First()
+			prompt := inputPrompt{cmd: cmd}
+			machineName, err := prompt.required(cmd.Args().First(), "Name", fmt.Sprintf("svm %s <name>", name), "Run `svm ls` to see available VMs.")
+			if err != nil {
+				return err
+			}
 			machines, err := listMachines(ctx)
 			if err != nil {
 				return err
