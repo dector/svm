@@ -85,10 +85,17 @@ func shellCommand(vmBackend backend.Backend) *cli.Command {
 	}
 }
 
+func machineStartUsage(command string) string {
+	if command == "repl" {
+		return "svm repl [name]"
+	}
+	return "svm shell [name] [directory | --at <directory>]"
+}
+
 func confirmMachineStart(prompt *inputPrompt, name string) (bool, error) {
 	label := fmt.Sprintf("VM %q is stopped. Start it? [y/n]", name)
 	for {
-		answer, err := prompt.required("", label, "svm shell [name] [directory | --at <directory>]",
+		answer, err := prompt.required("", label, machineStartUsage(prompt.cmd.Name),
 			fmt.Sprintf("Start the VM first with `svm up %q`.", name))
 		if err != nil {
 			return false, err

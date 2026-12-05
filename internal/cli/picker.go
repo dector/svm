@@ -23,6 +23,8 @@ func selectMachine(ctx context.Context, cmd *cli.Command, machines []backend.VM)
 	title := "Start a VM"
 	if cmd.Name == "shell" {
 		title = "Open a shell"
+	} else if cmd.Name == "repl" {
+		title = "Open a REPL"
 	}
 	canceled := func(cause error) error {
 		return &commandError{message: "VM selection canceled.", cause: cause}
