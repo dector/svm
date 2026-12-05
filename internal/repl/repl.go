@@ -45,9 +45,11 @@ const help = `Commands:
   pkg install|i <packages...>   Ensure packages are installed
   pkg list                     List canonical packages and native mappings
   pkg up|update                Refresh indexes; do not upgrade packages
+  pkg info <packages...>       Show native names and installed status
 
 Examples:
   pkg i git curl
+  pkg info vim build-tools
   pkg i apk-> git curl apk:jq
   pkg install git dnf:curl apt:jq
   pkg i git dnf-> foo apt:bar baz apt-> qux

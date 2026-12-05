@@ -162,6 +162,9 @@ func execute(ctx context.Context, request execution.Request) (execution.Result, 
 	if request.Update != nil {
 		return updatePackages(ctx)
 	}
+	if request.Info != nil {
+		return infoPackages(ctx, request.Info.Packages)
+	}
 	if request.Install != nil {
 		return installPackages(ctx, request.Install.Packages)
 	}

@@ -10,7 +10,7 @@ import (
 	"svm/pkg/execution"
 )
 
-const Version = 4
+const Version = 5
 
 const (
 	Hello   = "hello"

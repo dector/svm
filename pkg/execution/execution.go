@@ -13,6 +13,7 @@ type Request struct {
 	Install *InstallRequest `json:"install,omitempty"`
 	List    *ListRequest    `json:"list,omitempty"`
 	Update  *UpdateRequest  `json:"update,omitempty"`
+	Info    *InfoRequest    `json:"info,omitempty"`
 }
 
 // ListRequest lists canonical packages and their native mappings.
@@ -20,6 +21,11 @@ type ListRequest struct{}
 
 // UpdateRequest refreshes repository metadata without upgrading packages.
 type UpdateRequest struct{}
+
+// InfoRequest resolves packages and reports their installed status.
+type InfoRequest struct {
+	Packages []Package `json:"packages"`
+}
 
 // InstallRequest ensures that every requested package is installed. Adapters
 // validate the entire list before mutation; package manager failures can still
@@ -51,20 +57,27 @@ func (r Request) Validate() error {
 	if r.Update != nil {
 		operations++
 	}
+	if r.Info != nil {
+		operations++
+	}
 	if operations != 1 {
 		return fmt.Errorf("request must contain exactly one operation")
 	}
 	if r.List != nil || r.Update != nil {
 		return nil
 	}
+	var packages []Package
 	if r.Install != nil {
-		if len(r.Argv) != 0 {
-			return fmt.Errorf("request must contain exactly one operation")
+		packages = r.Install.Packages
+	}
+	if r.Info != nil {
+		packages = r.Info.Packages
+	}
+	if r.Install != nil || r.Info != nil {
+		if len(packages) == 0 {
+			return fmt.Errorf("package operation requires at least one package")
 		}
-		if len(r.Install.Packages) == 0 {
-			return fmt.Errorf("package installation requires at least one package")
-		}
-		for _, p := range r.Install.Packages {
+		for _, p := range packages {
 			if p.Manager != "" && p.Manager != "apt" && p.Manager != "dnf" && p.Manager != "apk" {
 				return fmt.Errorf("unsupported package manager %q (use apt, dnf, or apk)", p.Manager)
 			}

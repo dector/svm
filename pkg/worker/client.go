@@ -95,6 +95,9 @@ func (c *Client) Execute(ctx context.Context, request execution.Request) (execut
 	if request.Install != nil {
 		request.Install = &execution.InstallRequest{Packages: append([]execution.Package(nil), request.Install.Packages...)}
 	}
+	if request.Info != nil {
+		request.Info = &execution.InfoRequest{Packages: append([]execution.Package(nil), request.Info.Packages...)}
+	}
 	var result execution.Result
 	err := c.exchange(ctx, func() error {
 		if err := c.codec.Send(protocol.Message{Type: protocol.Execute, Request: &request}); err != nil {

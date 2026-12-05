@@ -102,15 +102,17 @@ func parsePackage(args []string) (execution.Request, error) {
 	if len(args) == 2 && (args[1] == "up" || args[1] == "update") {
 		return execution.Request{Update: &execution.UpdateRequest{}}, nil
 	}
-	if len(args) >= 2 && (args[1] == "i" || args[1] == "install") {
-		return parseInstall(args)
+	if len(args) >= 2 && (args[1] == "i" || args[1] == "install" || args[1] == "info") {
+		return parsePackageOperands(args)
 	}
-	return execution.Request{}, fmt.Errorf("Usage: pkg install|i <packages...> | pkg list | pkg up|update")
+	return execution.Request{}, fmt.Errorf("Usage: pkg install|i <packages...> | pkg list | pkg up|update | pkg info <packages...>")
 }
 
-func parseInstall(args []string) (execution.Request, error) {
-	if len(args) < 3 || (args[1] != "i" && args[1] != "install") {
-		return execution.Request{}, fmt.Errorf("Usage: pkg install|i <package|manager:package|manager-> ...>")
+// parsePackageOperands shares native prefixes and persistent markers across
+// installation and read-only information requests.
+func parsePackageOperands(args []string) (execution.Request, error) {
+	if len(args) < 3 {
+		return execution.Request{}, fmt.Errorf("Usage: pkg %s <package|manager:package|manager-> ...>", args[1])
 	}
 	request := execution.Request{Install: &execution.InstallRequest{}}
 	manager := ""
@@ -136,6 +138,10 @@ func parseInstall(args []string) (execution.Request, error) {
 	}
 	if pendingMarker {
 		return execution.Request{}, fmt.Errorf("package manager marker %q requires a following package", manager+"->")
+	}
+	if args[1] == "info" {
+		request.Info = &execution.InfoRequest{Packages: request.Install.Packages}
+		request.Install = nil
 	}
 	if err := request.Validate(); err != nil {
 		return execution.Request{}, err
