@@ -41,6 +41,8 @@ type VM struct {
 	CPUs      int
 	MemoryMiB int
 	Ports     int
+	// EnabledFeatures is nil when feature detection is unavailable.
+	EnabledFeatures []string
 }
 
 // Streams carries command output and interactive shell input.

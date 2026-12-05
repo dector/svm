@@ -14,6 +14,7 @@ func New(version VersionInfo, vmBackend backend.Backend) *cli.Command {
 		Commands: []*cli.Command{
 			versionCommand(version),
 			listCommand(vmBackend),
+			featuresCommand(vmBackend),
 			shellCommand(vmBackend),
 			mountCommand(vmBackend),
 			replCommand(vmBackend),

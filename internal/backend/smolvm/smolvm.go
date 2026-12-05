@@ -34,6 +34,7 @@ func (Backend) List(ctx context.Context) ([]backend.VM, error) {
 		CPUs      int    `json:"cpus"`
 		MemoryMiB int    `json:"memory_mib"`
 		Ports     int    `json:"ports"`
+		GPU       *bool  `json:"gpu"`
 	}
 	if err := json.Unmarshal(data, &machines); err != nil {
 		return nil, &backend.Error{Kind: backend.InvalidResponse, Detail: err.Error(), Cause: err}
@@ -43,6 +44,12 @@ func (Backend) List(ctx context.Context) ([]backend.VM, error) {
 		vms[i] = backend.VM{
 			Name: m.Name, State: m.State, Image: m.Image,
 			CPUs: m.CPUs, MemoryMiB: m.MemoryMiB, Ports: m.Ports,
+		}
+		if m.GPU != nil {
+			vms[i].EnabledFeatures = []string{}
+			if *m.GPU {
+				vms[i].EnabledFeatures = append(vms[i].EnabledFeatures, "gpu")
+			}
 		}
 	}
 	return vms, nil
