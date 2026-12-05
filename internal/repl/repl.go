@@ -38,7 +38,24 @@ func (input *BufferedInput) Read(p []byte) (int, error) {
 
 const maxLine = 1 << 20
 
-const help = "Commands:\n  help          Show this help\n  exit          Leave the REPL\n  exec <argv>   Execute a program directly (no shell expansion)\n"
+const help = `Commands:
+  help                         Show this help
+  exit                         Leave the REPL
+  exec <argv>                  Execute a program directly
+  pkg install|i <packages...>   Ensure packages are installed
+
+Examples:
+  pkg i git curl
+  pkg install git dnf:curl apt:jq
+  pkg i git dnf-> foo apt:bar baz apt-> qux
+
+Bare names are canonical; only the worker knows their mappings.
+Manager prefixes (apt:name, dnf:name) use exact native names for one package.
+Markers (apt->, dnf->) persist for subsequent bare names; a prefix overrides
+only its own package (baz above still uses dnf). A manager must match the guest;
+mixing apt and dnf rejects the entire request. Mixed examples show syntax only.
+No shell expansion is done.
+`
 
 // Run processes commands until exit, EOF, cancellation, or a fatal error.
 // Direct *os.File and *BufferedInput input use a duplicated file so cancellation
@@ -114,6 +131,7 @@ func Run(ctx context.Context, executor execution.Executor, input io.Reader, stdo
 			continue
 		}
 		var diagnostic string
+		var request execution.Request
 		switch args[0] {
 		case "help":
 			if len(args) != 1 {
@@ -131,33 +149,48 @@ func Run(ctx context.Context, executor execution.Executor, input io.Reader, stdo
 				diagnostic = "Usage: exec <executable> [args...]\n"
 				break
 			}
-			result, err := executor.Execute(ctx, execution.Request{Argv: args[1:]})
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
+			request = execution.Request{Argv: args[1:]}
+		case "pkg":
+			request, err = parseInstall(args)
 			if err != nil {
-				var value CommandError
-				var pointer *CommandError
-				if !errors.As(err, &value) && !errors.As(err, &pointer) {
-					return err
-				}
 				diagnostic = err.Error() + "\n"
-				break
 			}
-			if _, err := io.WriteString(stdout, result.Stdout); err != nil {
-				return err
-			}
-			if _, err := io.WriteString(stderr, result.Stderr); err != nil {
-				return err
-			}
-			diagnostic = fmt.Sprintf("Exit status: %d\n", result.ExitCode)
 		default:
 			diagnostic = fmt.Sprintf("Unknown command %q. Type help for commands.\n", args[0])
+		}
+		if diagnostic == "" {
+			diagnostic, err = execute(ctx, executor, request, stdout, stderr)
+			if err != nil {
+				return err
+			}
 		}
 		if _, err := io.WriteString(stderr, diagnostic); err != nil {
 			return err
 		}
 	}
+}
+
+// execute shares output and failure handling across direct and package commands.
+func execute(ctx context.Context, executor execution.Executor, request execution.Request, stdout, stderr io.Writer) (string, error) {
+	result, err := executor.Execute(ctx, request)
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if err != nil {
+		var value CommandError
+		var pointer *CommandError
+		if !errors.As(err, &value) && !errors.As(err, &pointer) {
+			return "", err
+		}
+		return err.Error() + "\n", nil
+	}
+	if _, err := io.WriteString(stdout, result.Stdout); err != nil {
+		return "", err
+	}
+	if _, err := io.WriteString(stderr, result.Stderr); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Exit status: %d\n", result.ExitCode), nil
 }
 
 func duplicateInput(file *os.File) (*os.File, func(), error) {

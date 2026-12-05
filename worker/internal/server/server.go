@@ -153,12 +153,21 @@ func (w *commandOutputWriter) Write(p []byte) (int, error) {
 }
 
 func execute(ctx context.Context, request execution.Request) (execution.Result, error) {
-	if len(request.Argv) == 0 || request.Argv[0] == "" {
-		return execution.Result{}, errors.New("argv must contain a nonempty executable")
+	if err := request.Validate(); err != nil {
+		return execution.Result{}, err
 	}
+	if request.Install != nil {
+		return installPackages(ctx, request.Install.Packages)
+	}
+	return executeCommand(ctx, request.Argv, nil)
+}
+
+// A nil env inherits the worker environment.
+func executeCommand(ctx context.Context, argv, env []string) (execution.Result, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	command := exec.CommandContext(ctx, request.Argv[0], request.Argv[1:]...)
+	command := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	command.Env = env
 	// Bound waiting for output pipes inherited by surviving subprocesses.
 	command.WaitDelay = time.Second
 	output := commandOutput{cancel: cancel}
@@ -171,6 +180,9 @@ func execute(ctx context.Context, request execution.Request) (execution.Result, 
 	// over any exit status or cancellation error caused by killing the command.
 	if output.exceeded {
 		return execution.Result{}, fmt.Errorf("execute: combined stdout and stderr exceeded %d-byte (16 MiB) limit", maxCommandOutput)
+	}
+	if ctx.Err() != nil {
+		return execution.Result{}, ctx.Err()
 	}
 	result := execution.Result{Stdout: stdout.buffer.String(), Stderr: stderr.buffer.String()}
 	if err != nil {

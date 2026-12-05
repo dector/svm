@@ -10,7 +10,7 @@ import (
 	"svm/pkg/execution"
 )
 
-const Version = 1
+const Version = 2
 
 const (
 	Hello   = "hello"
@@ -21,7 +21,7 @@ const (
 	Error   = "error"
 )
 
-// Message is the v1 envelope. The hello/accept bootstrap must remain readable
+// Message is the current envelope. The hello/accept bootstrap must remain readable
 // across incompatible operation versions so mismatches can be reported clearly.
 type Message struct {
 	Type               string             `json:"type"`

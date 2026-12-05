@@ -87,11 +87,14 @@ func Connect(ctx context.Context, transport io.ReadWriteCloser) (*Client, error)
 }
 
 func (c *Client) Execute(ctx context.Context, request execution.Request) (execution.Result, error) {
-	if len(request.Argv) == 0 || request.Argv[0] == "" {
-		return execution.Result{}, errors.New("execution requires a nonempty executable")
+	if err := request.Validate(); err != nil {
+		return execution.Result{}, err
 	}
 	// Own the slice for the duration of a potentially cancelled exchange.
 	request.Argv = append([]string(nil), request.Argv...)
+	if request.Install != nil {
+		request.Install = &execution.InstallRequest{Packages: append([]execution.Package(nil), request.Install.Packages...)}
+	}
 	var result execution.Result
 	err := c.exchange(ctx, func() error {
 		if err := c.codec.Send(protocol.Message{Type: protocol.Execute, Request: &request}); err != nil {

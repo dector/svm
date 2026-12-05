@@ -3,6 +3,8 @@ package repl
 import (
 	"fmt"
 	"strings"
+
+	"svm/pkg/execution"
 )
 
 // parse splits a single line without performing shell expansion or substitution.
@@ -59,6 +61,10 @@ func parse(line string) ([]string, error) {
 			started = true
 			word.WriteByte(line[i])
 		case '|', '&', ';', '<', '>', '`':
+			if c == '>' && len(args) >= 2 && args[0] == "pkg" && (args[1] == "i" || args[1] == "install") && managerMarkerPrefix(word.String()) && (i+1 == len(line) || strings.ContainsRune(" \t\r\n", rune(line[i+1]))) {
+				word.WriteByte(c)
+				continue
+			}
 			return nil, fmt.Errorf("shell operator %q is not supported; quote or escape it to pass it literally", c)
 		default:
 			started = true
@@ -72,4 +78,54 @@ func parse(line string) ([]string, error) {
 		args = append(args, word.String())
 	}
 	return args, nil
+}
+
+// managerMarkerPrefix recognizes only manager identifiers followed by a dash,
+// not arbitrary words containing shell redirection syntax.
+func managerMarkerPrefix(word string) bool {
+	if len(word) < 2 || word[len(word)-1] != '-' {
+		return false
+	}
+	for i, c := range word[:len(word)-1] {
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || i > 0 && (c >= '0' && c <= '9' || c == '_' || c == '-') {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func parseInstall(args []string) (execution.Request, error) {
+	if len(args) < 3 || (args[1] != "i" && args[1] != "install") {
+		return execution.Request{}, fmt.Errorf("Usage: pkg install|i <package|manager:package|manager-> ...>")
+	}
+	request := execution.Request{Install: &execution.InstallRequest{}}
+	manager := ""
+	pendingMarker := false
+	for _, arg := range args[2:] {
+		if strings.HasSuffix(arg, "->") {
+			manager = strings.TrimSuffix(arg, "->")
+			if manager != "apt" && manager != "dnf" {
+				return execution.Request{}, fmt.Errorf("unsupported package manager %q (use apt or dnf)", manager)
+			}
+			pendingMarker = true
+			continue
+		}
+		pkg := execution.Package{Name: arg, Manager: manager}
+		if prefix, name, ok := strings.Cut(arg, ":"); ok {
+			if prefix == "" {
+				return execution.Request{}, fmt.Errorf("package manager prefix must not be empty")
+			}
+			pkg.Manager, pkg.Name = prefix, name
+		}
+		request.Install.Packages = append(request.Install.Packages, pkg)
+		pendingMarker = false
+	}
+	if pendingMarker {
+		return execution.Request{}, fmt.Errorf("package manager marker %q requires a following package", manager+"->")
+	}
+	if err := request.Validate(); err != nil {
+		return execution.Request{}, err
+	}
+	return request, nil
 }
