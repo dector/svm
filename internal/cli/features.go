@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"svm/internal/backend"
+	featureops "svm/internal/features"
 
 	"github.com/urfave/cli/v3"
 )
@@ -39,6 +40,10 @@ func featuresCommand(vmBackend backend.Backend) *cli.Command {
 				if machine.EnabledFeatures == nil {
 					return &commandError{message: "The VM backend did not provide feature information.", hint: "Use a backend version that reports GPU configuration."}
 				}
+				machine, err = featureops.InspectGuestFeatures(ctx, vmBackend, machine, commandStreams(cmd))
+				if err != nil {
+					return &commandError{message: "Could not read guest features.", detail: err.Error(), cause: err}
+				}
 				return printFeatures(cmd.Writer, machine, useColor(cmd.Writer))
 			}
 			return &commandError{message: fmt.Sprintf("VM %q not found.", name), hint: "Run `svm ls` to see available VMs."}
@@ -55,7 +60,10 @@ func printFeatures(w io.Writer, machine backend.VM, color bool) error {
 	}
 	var out strings.Builder
 	fmt.Fprintln(&out, style("1", pickerText(machine.Name, len(machine.Name)*2)))
-	if len(machine.EnabledFeatures) == 0 {
+	if machine.State != "running" {
+		fmt.Fprintln(&out, "  "+style("2", "? Guest features unknown while VM is stopped."))
+	}
+	if len(machine.EnabledFeatures) == 0 && machine.State == "running" {
 		fmt.Fprintln(&out, "  "+style("2", "No features enabled."))
 	}
 	for _, feature := range machine.EnabledFeatures {

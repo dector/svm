@@ -5,15 +5,26 @@ package execution
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 // Request contains exactly one operation. No operation interprets shell syntax.
 type Request struct {
-	Argv    []string        `json:"argv,omitempty"`
-	Install *InstallRequest `json:"install,omitempty"`
-	List    *ListRequest    `json:"list,omitempty"`
-	Update  *UpdateRequest  `json:"update,omitempty"`
-	Info    *InfoRequest    `json:"info,omitempty"`
+	Argv     []string         `json:"argv,omitempty"`
+	Install  *InstallRequest  `json:"install,omitempty"`
+	List     *ListRequest     `json:"list,omitempty"`
+	Update   *UpdateRequest   `json:"update,omitempty"`
+	Info     *InfoRequest     `json:"info,omitempty"`
+	Features *FeaturesRequest `json:"features,omitempty"`
+}
+
+// FeaturesRequest lists or updates the worker's enabled feature records.
+// Enable records a positive version; disable removes a record idempotently.
+// These operations record state only and do not provision software.
+type FeaturesRequest struct {
+	Action  string `json:"action"`
+	Name    string `json:"name,omitempty"`
+	Version int    `json:"version,omitempty"`
 }
 
 // ListRequest lists canonical packages and their native mappings.
@@ -60,8 +71,31 @@ func (r Request) Validate() error {
 	if r.Info != nil {
 		operations++
 	}
+	if r.Features != nil {
+		operations++
+	}
 	if operations != 1 {
 		return fmt.Errorf("request must contain exactly one operation")
+	}
+	if r.Features != nil {
+		f := r.Features
+		switch f.Action {
+		case "list":
+			if f.Name != "" || f.Version != 0 {
+				return fmt.Errorf("features list does not accept name or version")
+			}
+		case "enable":
+			if strings.TrimSpace(f.Name) == "" || f.Version <= 0 {
+				return fmt.Errorf("features enable requires a name and a positive version")
+			}
+		case "disable":
+			if strings.TrimSpace(f.Name) == "" || f.Version != 0 {
+				return fmt.Errorf("features disable requires a name and does not accept version")
+			}
+		default:
+			return fmt.Errorf("unsupported features action %q (use list, enable, or disable)", f.Action)
+		}
+		return nil
 	}
 	if r.List != nil || r.Update != nil {
 		return nil
@@ -115,9 +149,17 @@ func validPackageName(name string) bool {
 // Result distinguishes an ordinary command failure from an execution error.
 // Output is buffered; interactive and streaming commands are not supported yet.
 type Result struct {
-	Stdout   string `json:"stdout"`
-	Stderr   string `json:"stderr"`
-	ExitCode int    `json:"exit_code"`
+	Stdout   string    `json:"stdout"`
+	Stderr   string    `json:"stderr"`
+	ExitCode int       `json:"exit_code"`
+	Features []Feature `json:"features,omitempty"`
+}
+
+// Feature is an enabled feature recorded by the worker.
+type Feature struct {
+	Name      string `json:"name"`
+	Version   int    `json:"version"`
+	EnabledAt string `json:"enabled_at"`
 }
 
 // Executor can be implemented by a worker client or a direct SSH interpreter.

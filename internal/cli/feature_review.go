@@ -96,6 +96,25 @@ func featureReviewLines(machine backend.VM, feature string, enable bool, width i
 		action = "Enable"
 	}
 	lines := []string{style("1", fmt.Sprintf("  %s %s · %s", action, feature, machine.Name)), ""}
+	if feature == "dev/core" {
+		steps := []string{}
+		if machine.State != "running" {
+			steps = append(steps, "Guest feature state is unknown while stopped.", "Start the VM temporarily for setup.")
+		}
+		if enable {
+			steps = append(steps, "Refresh package indexes and install Git.", "Verify git --version.", "Save dev/core in the worker's SQLite features table.")
+		} else {
+			steps = append(steps, "Remove dev/core from the worker's features table.", "Keep Git installed.")
+		}
+		if machine.State != "running" {
+			steps = append(steps, "Return the VM to its stopped state.")
+		}
+		for _, step := range steps {
+			lines = append(lines, pickerText("  • "+step, width))
+		}
+		lines = append(lines, "", style("2", "  Requires guest root; installation also requires network access."), style("2", "  Installed packages are not rolled back on failure."))
+		return append(lines, "", pickerText("  Proceed? [y] yes · [n] skip · [esc] back", width))
+	}
 	if machine.State == "running" {
 		lines = append(lines, style("1;38;5;214", "  /!\\ This action will restart VM"), "")
 	}

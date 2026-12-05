@@ -47,7 +47,11 @@ func featurePickerCommand(vmBackend backend.Backend) *cli.Command {
 				if machine.EnabledFeatures == nil {
 					return &commandError{message: "The VM backend did not provide feature information.", hint: "Use a backend version that reports GPU configuration."}
 				}
-				features := []string{"gpu"}
+				machine, err = featureops.InspectGuestFeatures(ctx, vmBackend, machine, commandStreams(cmd))
+				if err != nil {
+					return &commandError{message: "Could not read guest features.", detail: err.Error(), cause: err}
+				}
+				features := []string{"gpu", "dev/core"}
 				sort.Strings(features)
 				original, desired := map[string]bool{}, map[string]bool{}
 				for _, feature := range machine.EnabledFeatures {
@@ -55,7 +59,7 @@ func featurePickerCommand(vmBackend backend.Backend) *cli.Command {
 				}
 				var approved map[string]bool
 				for {
-					if err := pickFeatures(ctx, cmd, machine.Name, features, original, desired); err != nil {
+					if err := pickFeatures(ctx, cmd, machine.Name, features, original, desired, machine.State != "running"); err != nil {
 						return err
 					}
 					var back bool
@@ -98,6 +102,12 @@ func featurePickerCommand(vmBackend backend.Backend) *cli.Command {
 						}
 					}
 				}
+				if approved["dev/core"] {
+					if err := featureops.ApplyCore(ctx, vmBackend, machine, desired["dev/core"], commandStreams(cmd)); err != nil {
+						return &commandError{message: "Could not complete the dev/core change.", detail: err.Error(), cause: err,
+							hint: "Installed packages are not rolled back. Check `svm features` and `svm ls` before retrying."}
+					}
+				}
 				_, err := fmt.Fprintln(cmd.Writer, "Feature changes completed.")
 				return err
 			}
@@ -106,7 +116,7 @@ func featurePickerCommand(vmBackend backend.Backend) *cli.Command {
 	}
 }
 
-func pickFeatures(ctx context.Context, cmd *cli.Command, name string, features []string, original, desired map[string]bool) (err error) {
+func pickFeatures(ctx context.Context, cmd *cli.Command, name string, features []string, original, desired map[string]bool, guestUnknown bool) (err error) {
 	input, inputOK := cmd.Reader.(*os.File)
 	output, outputOK := cmd.ErrWriter.(*os.File)
 	if !inputOK || !outputOK || !term.IsTerminal(int(input.Fd())) || !term.IsTerminal(int(output.Fd())) {
@@ -179,6 +189,9 @@ func pickFeatures(ctx context.Context, cmd *cli.Command, name string, features [
 			}
 			if original[feature] {
 				symbol, code = "●", "39"
+			}
+			if guestUnknown && feature == "dev/core" {
+				symbol, suffix = "?", " (unknown; toggle to enable)"
 			}
 			if desired[feature] != original[feature] {
 				symbol, code, suffix = "●", "31", " (remove)"

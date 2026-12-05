@@ -98,6 +98,10 @@ func (c *Client) Execute(ctx context.Context, request execution.Request) (execut
 	if request.Info != nil {
 		request.Info = &execution.InfoRequest{Packages: append([]execution.Package(nil), request.Info.Packages...)}
 	}
+	if request.Features != nil {
+		features := *request.Features
+		request.Features = &features
+	}
 	var result execution.Result
 	err := c.exchange(ctx, func() error {
 		if err := c.codec.Send(protocol.Message{Type: protocol.Execute, Request: &request}); err != nil {
