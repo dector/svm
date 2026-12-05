@@ -21,7 +21,9 @@ import (
 func selectMachine(ctx context.Context, cmd *cli.Command, machines []backend.VM) (name string, err error) {
 	usage := fmt.Sprintf("svm %s <name>", cmd.Name)
 	title := "Start a VM"
-	if cmd.Name == "shell" {
+	if cmd.Name == "down" {
+		title = "Stop a VM"
+	} else if cmd.Name == "shell" {
 		title = "Open a shell"
 	} else if cmd.Name == "repl" {
 		title = "Open a REPL"
