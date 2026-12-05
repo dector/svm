@@ -49,43 +49,11 @@ jobs:
 
   build:
     needs: prepare
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [linux, darwin]
-        arch: [amd64, arm64]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.commit }}
-          persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Generate embedded Linux workers
-        run: make generate
-      - name: Build and package
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          COMMIT: ${{ needs.prepare.outputs.commit }}
-          BUILD_TIME: ${{ needs.prepare.outputs.built_at }}
-          TARGET_OS: ${{ matrix.os }}
-          TARGET_ARCH: ${{ matrix.arch }}
-        shell: bash
-        run: |
-          mkdir -p dist
-          GOOS="$TARGET_OS" GOARCH="$TARGET_ARCH" CGO_ENABLED=0 go build \
-            -trimpath \
-            -ldflags "-X main.version=$VERSION -X main.commit=$COMMIT -X main.buildTime=$BUILD_TIME" \
-            -o dist/svm ./cmd/svm
-          tar -czf "svm_${VERSION}_${TARGET_OS}_${TARGET_ARCH}.tar.gz" -C dist svm
-      - uses: actions/upload-artifact@v4
-        with:
-          name: svm-${{ matrix.os }}-${{ matrix.arch }}
-          path: svm_*.tar.gz
-          if-no-files-found: error
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      commit: ${{ needs.prepare.outputs.commit }}
+      built_at: ${{ needs.prepare.outputs.built_at }}
 
   release:
     needs: [prepare, build]

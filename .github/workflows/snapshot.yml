@@ -1,0 +1,62 @@
+name: Latest snapshot
+
+on:
+  push:
+    branches: [trunk]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot-latest
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      built_at: ${{ steps.metadata.outputs.built_at }}
+    steps:
+      - name: Capture build timestamp
+        id: metadata
+        run: echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    with:
+      version: latest
+      commit: ${{ github.sha }}
+      built_at: ${{ needs.prepare.outputs.built_at }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: svm-*
+          path: dist
+          merge-multiple: true
+      - name: Update snapshot tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          (cd dist && sha256sum *.tar.gz > checksums.txt)
+          git tag --force latest "$COMMIT"
+          git push --force origin refs/tags/latest
+          notes="Rolling snapshot from commit $COMMIT. Replaced on every push to trunk."
+          if gh release view latest > /dev/null 2>&1; then
+            gh release edit latest --title 'Latest snapshot' --notes "$notes" --prerelease --latest=false
+            gh release upload latest dist/*.tar.gz dist/checksums.txt --clobber
+          else
+            gh release create latest dist/*.tar.gz dist/checksums.txt \
+              --verify-tag --title 'Latest snapshot' --notes "$notes" --prerelease --latest=false
+          fi
