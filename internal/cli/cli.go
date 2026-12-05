@@ -6,12 +6,13 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-func New(version string, vmBackend backend.Backend) *cli.Command {
+func New(version VersionInfo, vmBackend backend.Backend) *cli.Command {
 	return &cli.Command{
 		Name:    "svm",
 		Usage:   "Frontend for managing VMs",
-		Version: version,
+		Version: version.String(),
 		Commands: []*cli.Command{
+			versionCommand(version),
 			listCommand(vmBackend),
 			shellCommand(vmBackend),
 			mountCommand(vmBackend),
