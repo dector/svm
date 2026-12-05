@@ -14,6 +14,11 @@ type Backend interface {
 	Shell(ctx context.Context, name, directory string, streams Streams) error
 }
 
+// VersionChecker optionally verifies the installed backend version and capabilities.
+type VersionChecker interface {
+	CheckVersion(context.Context) (string, error)
+}
+
 // Guest optionally provides non-TTY command execution inside a VM.
 // Open keeps ctx active for the whole session; callers must close the transport.
 // Closing or canceling stops the local client, not necessarily the guest command.

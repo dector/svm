@@ -13,6 +13,7 @@ func New(version VersionInfo, vmBackend backend.Backend) *cli.Command {
 		Version: version.String(),
 		Commands: []*cli.Command{
 			versionCommand(version),
+			doctorCommand(vmBackend),
 			listCommand(vmBackend),
 			featuresCommand(vmBackend),
 			featurePickerCommand(vmBackend),
