@@ -1,2 +1,4 @@
 /svm
 /bin/
+/internal/workerassets/assets/svm-worker-linux-amd64
+/internal/workerassets/assets/svm-worker-linux-arm64

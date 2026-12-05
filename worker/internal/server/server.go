@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"sync"
 	"time"
 
 	"svm/pkg/execution"
@@ -117,18 +118,61 @@ func Run(ctx context.Context, codec protocol.Codec) error {
 	}
 }
 
+const maxCommandOutput = 16 << 20 // Combined stdout and stderr, in bytes.
+
+// commandOutput shares one budget between os/exec's concurrent copy goroutines.
+type commandOutput struct {
+	mu       sync.Mutex
+	size     int
+	exceeded bool
+	cancel   context.CancelFunc
+}
+
+type commandOutputWriter struct {
+	output *commandOutput
+	buffer bytes.Buffer
+}
+
+func (w *commandOutputWriter) Write(p []byte) (int, error) {
+	w.output.mu.Lock()
+	defer w.output.mu.Unlock()
+
+	n := len(p)
+	remaining := maxCommandOutput - w.output.size
+	if len(p) > remaining {
+		p = p[:remaining]
+		if !w.output.exceeded {
+			w.output.exceeded = true
+			w.output.cancel()
+		}
+	}
+	_, _ = w.buffer.Write(p)
+	w.output.size += len(p)
+	// Drain discarded output until cancellation and WaitDelay close the pipes.
+	return n, nil
+}
+
 func execute(ctx context.Context, request execution.Request) (execution.Result, error) {
 	if len(request.Argv) == 0 || request.Argv[0] == "" {
 		return execution.Result{}, errors.New("argv must contain a nonempty executable")
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	command := exec.CommandContext(ctx, request.Argv[0], request.Argv[1:]...)
 	// Bound waiting for output pipes inherited by surviving subprocesses.
 	command.WaitDelay = time.Second
-	var stdout, stderr bytes.Buffer
+	output := commandOutput{cancel: cancel}
+	stdout := commandOutputWriter{output: &output}
+	stderr := commandOutputWriter{output: &output}
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 	err := command.Run()
-	result := execution.Result{Stdout: stdout.String(), Stderr: stderr.String()}
+	// Run has joined both copy goroutines. The limit error takes precedence
+	// over any exit status or cancellation error caused by killing the command.
+	if output.exceeded {
+		return execution.Result{}, fmt.Errorf("execute: combined stdout and stderr exceeded %d-byte (16 MiB) limit", maxCommandOutput)
+	}
+	result := execution.Result{Stdout: stdout.buffer.String(), Stderr: stderr.buffer.String()}
 	if err != nil {
 		var exitError *exec.ExitError
 		if !errors.As(err, &exitError) {

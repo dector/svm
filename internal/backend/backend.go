@@ -14,6 +14,14 @@ type Backend interface {
 	Shell(ctx context.Context, name, directory string, streams Streams) error
 }
 
+// Guest optionally provides non-TTY command execution inside a VM.
+// Open keeps ctx active for the whole session; callers must close the transport.
+// Closing or canceling stops the local client, not necessarily the guest command.
+type Guest interface {
+	Exec(ctx context.Context, name string, argv []string, streams Streams) error
+	Open(ctx context.Context, name string, argv []string, stderr io.Writer) (io.ReadWriteCloser, error)
+}
+
 type VM struct {
 	Name      string
 	State     string
