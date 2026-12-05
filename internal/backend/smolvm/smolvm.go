@@ -16,6 +16,7 @@ import (
 type Backend struct{}
 
 var _ backend.Backend = Backend{}
+var _ backend.Mounter = Backend{}
 
 func (Backend) List(ctx context.Context) ([]backend.VM, error) {
 	cmd := exec.CommandContext(ctx, "smolvm", "machine", "ls", "--json")
@@ -76,6 +77,19 @@ exec /bin/sh -i`,
 		return operationError(ctx, err, "")
 	}
 	return nil
+}
+
+func (Backend) Mount(ctx context.Context, name string, mount backend.MountOptions, streams backend.Streams) error {
+	volume := mount.HostPath + ":" + mount.GuestPath
+	if mount.ReadOnly {
+		volume += ":ro"
+	} else if mount.Persistent {
+		volume += ":rw"
+	}
+	if mount.Persistent {
+		return run(ctx, streams, "machine", "update", "--name", name, "-v", volume)
+	}
+	return run(ctx, streams, "machine", "mount", "add", "--name", name, "-v", volume)
 }
 
 func run(ctx context.Context, streams backend.Streams, args ...string) error {

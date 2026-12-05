@@ -22,6 +22,18 @@ type Guest interface {
 	Open(ctx context.Context, name string, argv []string, stderr io.Writer) (io.ReadWriteCloser, error)
 }
 
+// Mounter optionally supports temporary and persistent host directory mounts.
+type Mounter interface {
+	Mount(ctx context.Context, name string, mount MountOptions, streams Streams) error
+}
+
+type MountOptions struct {
+	HostPath   string
+	GuestPath  string
+	ReadOnly   bool
+	Persistent bool
+}
+
 type VM struct {
 	Name      string
 	State     string
