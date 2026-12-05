@@ -48,14 +48,25 @@ func featurePickerCommand(vmBackend backend.Backend) *cli.Command {
 				for _, feature := range machine.EnabledFeatures {
 					original[feature], desired[feature] = true, true
 				}
-				if err := pickFeatures(ctx, cmd, machine.Name, features, original, desired); err != nil {
-					return err
+				var approved map[string]bool
+				for {
+					if err := pickFeatures(ctx, cmd, machine.Name, features, original, desired); err != nil {
+						return err
+					}
+					var back bool
+					approved, back, err = reviewFeatureChanges(ctx, cmd, machine, features, original, desired)
+					if err != nil {
+						return err
+					}
+					if !back {
+						break
+					}
 				}
 				var out strings.Builder
 				fmt.Fprintf(&out, "%s · Feature changes\n", pickerText(machine.Name, len(machine.Name)*2))
 				changed := false
 				for _, feature := range features {
-					if original[feature] == desired[feature] {
+					if !approved[feature] {
 						continue
 					}
 					changed = true
@@ -66,7 +77,7 @@ func featurePickerCommand(vmBackend backend.Backend) *cli.Command {
 					fmt.Fprintf(&out, "  %s: %s\n", action, feature)
 				}
 				if !changed {
-					fmt.Fprintln(&out, "  No changes selected.")
+					fmt.Fprintln(&out, "  No changes approved.")
 				}
 				fmt.Fprintln(&out, "\nPreview only. No changes applied.")
 				_, err := io.WriteString(cmd.Writer, out.String())
