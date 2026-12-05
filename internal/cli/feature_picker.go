@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"sort"
 	"strings"
+	"syscall"
 	"unicode"
 	"unicode/utf8"
 
 	"svm/internal/backend"
+	featureops "svm/internal/features"
 
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
@@ -19,8 +22,10 @@ import (
 
 func featurePickerCommand(vmBackend backend.Backend) *cli.Command {
 	return &cli.Command{
-		Name: "ff", Usage: "Select feature changes (preview only)", ArgsUsage: "[name]",
+		Name: "ff", Usage: "Review and apply VM feature changes", ArgsUsage: "[name]",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+			defer stop()
 			if cmd.Args().Len() > 1 {
 				return &commandError{message: "Expected at most one VM name.", usage: "svm ff [name]"}
 			}
@@ -79,8 +84,21 @@ func featurePickerCommand(vmBackend backend.Backend) *cli.Command {
 				if !changed {
 					fmt.Fprintln(&out, "  No changes approved.")
 				}
-				fmt.Fprintln(&out, "\nPreview only. No changes applied.")
-				_, err := io.WriteString(cmd.Writer, out.String())
+				if _, err := io.WriteString(cmd.Writer, out.String()); err != nil {
+					return err
+				}
+				if !changed {
+					return nil
+				}
+				if approved["gpu"] {
+					if err := featureops.ApplyGPU(ctx, vmBackend, machine, desired["gpu"], commandStreams(cmd)); err != nil {
+						return &commandError{
+							message: "Could not complete the GPU change.", detail: err.Error(), cause: err,
+							hint: "Configuration and packages are not rolled back. Check `svm features` and `svm ls` before retrying.",
+						}
+					}
+				}
+				_, err := fmt.Fprintln(cmd.Writer, "Feature changes completed.")
 				return err
 			}
 			return &commandError{message: fmt.Sprintf("VM %q not found.", name), hint: "Run `svm ls` to see available VMs."}

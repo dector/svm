@@ -27,6 +27,15 @@ type Mounter interface {
 	Mount(ctx context.Context, name string, mount MountOptions, streams Streams) error
 }
 
+// GPUConfigurer optionally supports GPU configuration.
+// CheckGPU checks backend and host support before enabling GPU access.
+// SetGPU applies the setting without running host preflight, so disabling
+// remains possible when GPU access is unavailable.
+type GPUConfigurer interface {
+	CheckGPU(ctx context.Context) error
+	SetGPU(ctx context.Context, name string, enabled bool, streams Streams) error
+}
+
 type MountOptions struct {
 	HostPath   string
 	GuestPath  string

@@ -104,12 +104,13 @@ func featureReviewLines(machine backend.VM, feature string, enable bool, width i
 		steps = append(steps, "Stop the VM.")
 	}
 	if enable {
-		steps = append(steps, "Enable Vulkan GPU acceleration.", "Install guest Vulkan drivers and diagnostics.")
+		steps = append(steps, "Enable Vulkan GPU acceleration.")
 		if machine.State != "running" {
-			steps = append(steps, "Start the VM temporarily to verify acceleration.")
+			steps = append(steps, "Start the VM temporarily for setup.")
 		} else {
-			steps = append(steps, "Start the VM and verify acceleration.")
+			steps = append(steps, "Start the VM again.")
 		}
+		steps = append(steps, "Refresh package indexes; install Vulkan drivers and diagnostics.", "Verify an accelerated Vulkan device is available.")
 		if machine.State != "running" {
 			steps = append(steps, "Return the VM to its stopped state.")
 		}
@@ -122,5 +123,8 @@ func featureReviewLines(machine backend.VM, feature string, enable bool, width i
 	for _, step := range steps {
 		lines = append(lines, pickerText("  • "+step, width))
 	}
-	return append(lines, "", style("2", "  Preview only. No changes will be applied."), pickerText("  Proceed? [y] yes · [n] skip · [esc] back", width))
+	if enable {
+		lines = append(lines, "", style("2", "  Requires guest root and network access. Host drivers are not installed."), style("2", "  On failure, configuration and installed packages are kept."))
+	}
+	return append(lines, "", pickerText("  Proceed? [y] yes · [n] skip · [esc] back", width))
 }

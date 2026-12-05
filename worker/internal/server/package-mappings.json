@@ -30,5 +30,7 @@
   "gcc": {"apt": ["="], "dnf": ["="], "apk": ["="]},
   "g++": {"apt": ["="], "dnf": ["gcc-c++"], "apk": ["="]},
   "pkg-config": {"apt": ["="], "dnf": ["pkgconf-pkg-config"], "apk": ["pkgconf"]},
-  "build-tools": {"apt": ["build-essential"], "dnf": ["gcc", "gcc-c++", "make", "glibc-devel"], "apk": ["build-base"]}
+  "build-tools": {"apt": ["build-essential"], "dnf": ["gcc", "gcc-c++", "make", "glibc-devel"], "apk": ["build-base"]},
+  "vulkan-virtio": {"apt": ["mesa-vulkan-drivers"], "dnf": ["mesa-vulkan-drivers"], "apk": ["mesa-vulkan-virtio"]},
+  "vulkan-tools": {"apt": ["="], "dnf": ["="], "apk": ["="]}
 }
