@@ -12,14 +12,6 @@ import (
 	"svm/pkg/execution"
 )
 
-// Each canonical name can expand to several native packages in the future.
-var canonicalPackages = map[string]map[string][]string{
-	"git":  {"apt": {"git"}, "dnf": {"git"}},
-	"curl": {"apt": {"curl"}, "dnf": {"curl"}},
-	"wget": {"apt": {"wget"}, "dnf": {"wget"}},
-	"vim":  {"apt": {"vim"}, "dnf": {"vim-enhanced"}},
-}
-
 func installPackages(ctx context.Context, packages []execution.Package) (execution.Result, error) {
 	manager, err := detectPackageManager()
 	if err != nil {
@@ -115,6 +107,9 @@ func resolvePackages(manager string, packages []execution.Package) ([]string, er
 			}
 		}
 		for _, name := range native {
+			if pkg.Manager == "" && name == sameAsCanonical {
+				name = pkg.Name
+			}
 			if !seen[name] {
 				names = append(names, name)
 				seen[name] = true
