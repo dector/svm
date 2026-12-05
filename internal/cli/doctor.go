@@ -80,7 +80,8 @@ func doctorCommand(vmBackend backend.Backend) *cli.Command {
 					return err
 				}
 				if !start {
-					return report("worker", fmt.Errorf("VM %q is stopped; start it to check the worker", name))
+					fmt.Fprintf(cmd.Writer, "SKIP worker in %q: VM is stopped\n", name)
+					return nil
 				}
 				if err := vmBackend.Start(ctx, name, commandStreams(cmd)); err != nil {
 					return report("VM start", err)
