@@ -13,7 +13,7 @@ import (
 func machineStateCommand(name, action, targetState string) *cli.Command {
 	command := &cli.Command{
 		Name:      name,
-		Usage:     fmt.Sprintf("%s a virtual machine if it is not already %s", strings.ToUpper(action[:1])+action[1:], targetState),
+		Usage:     fmt.Sprintf("%s a VM if it is not already %s", strings.ToUpper(action[:1])+action[1:], targetState),
 		ArgsUsage: "<name>",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if name == "up" && cmd.Bool("new") {

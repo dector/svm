@@ -26,8 +26,8 @@ func smolvmError(ctx context.Context, message string, cause error, stderr string
 	}
 	if errors.Is(cause, exec.ErrNotFound) {
 		return &commandError{
-			message: "Could not find smolvm.",
-			hint:    "Install smolvm and make sure it is on your PATH.",
+			message: "Could not find the VM backend.",
+			hint:    "Install the VM backend and make sure it is on your PATH.",
 			cause:   cause,
 		}
 	}
@@ -38,7 +38,7 @@ func smolvmError(ctx context.Context, message string, cause error, stderr string
 	}
 	return &commandError{
 		message: message,
-		hint:    "Run `svm ls` to check your VMs and retry. If it still fails, check `smolvm machine --help`.",
+		hint:    "Run `svm ls` to check your VMs and retry.",
 		detail:  detail,
 		cause:   cause,
 	}

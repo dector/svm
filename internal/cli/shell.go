@@ -12,7 +12,7 @@ import (
 func shellCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "shell",
-		Usage:     "Open a shell in a virtual machine",
+		Usage:     "Open a shell in a VM",
 		ArgsUsage: "[name] [directory]",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "at", Usage: "Open the shell in this directory inside the VM"},

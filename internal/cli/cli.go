@@ -5,7 +5,7 @@ import "github.com/urfave/cli/v3"
 func New(version string) *cli.Command {
 	return &cli.Command{
 		Name:    "svm",
-		Usage:   "A simple wrapper around the smolvm CLI",
+		Usage:   "Frontend for managing VMs",
 		Version: version,
 		Commands: []*cli.Command{
 			listCommand(),

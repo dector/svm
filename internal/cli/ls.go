@@ -27,7 +27,7 @@ type machine struct {
 func listCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "ls",
-		Usage: "List local virtual machines",
+		Usage: "List local VMs",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 0 {
 				return &commandError{message: "The ls command does not accept arguments.", usage: "svm ls"}
@@ -54,8 +54,8 @@ func listMachines(ctx context.Context) ([]machine, error) {
 	var machines []machine
 	if err := json.Unmarshal(data, &machines); err != nil {
 		return nil, &commandError{
-			message: "Could not read the VM list returned by smolvm.",
-			hint:    "Run `smolvm machine ls --json` to inspect the response.",
+			message: "Could not read the VM list returned by the backend.",
+			hint:    "Check that your VM backend is up to date and retry.",
 			detail:  err.Error(),
 			cause:   err,
 		}
