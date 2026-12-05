@@ -12,10 +12,14 @@ type Request struct {
 	Argv    []string        `json:"argv,omitempty"`
 	Install *InstallRequest `json:"install,omitempty"`
 	List    *ListRequest    `json:"list,omitempty"`
+	Update  *UpdateRequest  `json:"update,omitempty"`
 }
 
 // ListRequest lists canonical packages and their native mappings.
 type ListRequest struct{}
+
+// UpdateRequest refreshes repository metadata without upgrading packages.
+type UpdateRequest struct{}
 
 // InstallRequest ensures that every requested package is installed. Adapters
 // validate the entire list before mutation; package manager failures can still
@@ -44,10 +48,13 @@ func (r Request) Validate() error {
 	if r.List != nil {
 		operations++
 	}
+	if r.Update != nil {
+		operations++
+	}
 	if operations != 1 {
 		return fmt.Errorf("request must contain exactly one operation")
 	}
-	if r.List != nil {
+	if r.List != nil || r.Update != nil {
 		return nil
 	}
 	if r.Install != nil {

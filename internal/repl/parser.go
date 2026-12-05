@@ -99,10 +99,13 @@ func parsePackage(args []string) (execution.Request, error) {
 	if len(args) == 2 && args[1] == "list" {
 		return execution.Request{List: &execution.ListRequest{}}, nil
 	}
+	if len(args) == 2 && (args[1] == "up" || args[1] == "update") {
+		return execution.Request{Update: &execution.UpdateRequest{}}, nil
+	}
 	if len(args) >= 2 && (args[1] == "i" || args[1] == "install") {
 		return parseInstall(args)
 	}
-	return execution.Request{}, fmt.Errorf("Usage: pkg install|i <packages...> | pkg list")
+	return execution.Request{}, fmt.Errorf("Usage: pkg install|i <packages...> | pkg list | pkg up|update")
 }
 
 func parseInstall(args []string) (execution.Request, error) {

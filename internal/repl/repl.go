@@ -44,6 +44,7 @@ const help = `Commands:
   exec <argv>                  Execute a program directly
   pkg install|i <packages...>   Ensure packages are installed
   pkg list                     List canonical packages and native mappings
+  pkg up|update                Refresh indexes; do not upgrade packages
 
 Examples:
   pkg i git curl
