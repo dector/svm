@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"strings"
 
+	"svm/internal/backend"
+
 	"github.com/urfave/cli/v3"
 )
 
-func createMachine(ctx context.Context, cmd *cli.Command) error {
+func createMachine(ctx context.Context, cmd *cli.Command, vmBackend backend.Backend) error {
 	if cmd.Args().Len() > 2 {
 		return &commandError{
 			message: "Expected a VM name and an optional image.",
@@ -24,9 +26,9 @@ func createMachine(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	machines, err := listMachines(ctx)
+	machines, err := vmBackend.List(ctx)
 	if err != nil {
-		return err
+		return backendError("Could not list VMs.", err)
 	}
 	for _, machine := range machines {
 		if machine.Name == machineName {
@@ -44,10 +46,11 @@ func createMachine(ctx context.Context, cmd *cli.Command) error {
 	if err := verifyImage(ctx, image); err != nil {
 		return err
 	}
-	if err := runMachine(ctx, cmd, "create", machineName, "--image", image); err != nil {
-		return err
+	if err := vmBackend.Create(ctx, machineName, image, commandStreams(cmd)); err != nil {
+		return backendError(fmt.Sprintf("Could not create VM %q.", machineName), err)
 	}
-	if err := runMachine(ctx, cmd, "start", machineName); err != nil {
+	if err := vmBackend.Start(ctx, machineName, commandStreams(cmd)); err != nil {
+		err = backendError(fmt.Sprintf("Could not start VM %q.", machineName), err)
 		var friendly *commandError
 		if errors.As(err, &friendly) {
 			friendly.hint = fmt.Sprintf("The VM was created. Retry starting it with `svm up %q`.", machineName)

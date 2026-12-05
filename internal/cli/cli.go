@@ -1,17 +1,21 @@
 package cli
 
-import "github.com/urfave/cli/v3"
+import (
+	"svm/internal/backend"
 
-func New(version string) *cli.Command {
+	"github.com/urfave/cli/v3"
+)
+
+func New(version string, vmBackend backend.Backend) *cli.Command {
 	return &cli.Command{
 		Name:    "svm",
 		Usage:   "Frontend for managing VMs",
 		Version: version,
 		Commands: []*cli.Command{
-			listCommand(),
-			shellCommand(),
-			machineStateCommand("up", "start", "running"),
-			machineStateCommand("down", "stop", "stopped"),
+			listCommand(vmBackend),
+			shellCommand(vmBackend),
+			machineStateCommand(vmBackend, "up", "start", "running"),
+			machineStateCommand(vmBackend, "down", "stop", "stopped"),
 		},
 	}
 }

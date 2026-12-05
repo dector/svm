@@ -1,30 +1,20 @@
 package cli
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"sort"
 	"strings"
+
+	"svm/internal/backend"
 
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
 )
 
-type machine struct {
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	Image     string `json:"image"`
-	CPUs      int    `json:"cpus"`
-	MemoryMiB int    `json:"memory_mib"`
-	Ports     int    `json:"ports"`
-}
-
-func listCommand() *cli.Command {
+func listCommand(vmBackend backend.Backend) *cli.Command {
 	return &cli.Command{
 		Name:  "ls",
 		Usage: "List local VMs",
@@ -33,34 +23,13 @@ func listCommand() *cli.Command {
 				return &commandError{message: "The ls command does not accept arguments.", usage: "svm ls"}
 			}
 
-			machines, err := listMachines(ctx)
+			machines, err := vmBackend.List(ctx)
 			if err != nil {
-				return err
+				return backendError("Could not list VMs.", err)
 			}
 			return printMachines(cmd.Writer, machines, useColor(cmd.Writer))
 		},
 	}
-}
-
-func listMachines(ctx context.Context) ([]machine, error) {
-	cmd := exec.CommandContext(ctx, "smolvm", "machine", "ls", "--json")
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	data, err := cmd.Output()
-	if err != nil {
-		return nil, smolvmError(ctx, "Could not list VMs.", err, stderr.String())
-	}
-
-	var machines []machine
-	if err := json.Unmarshal(data, &machines); err != nil {
-		return nil, &commandError{
-			message: "Could not read the VM list returned by the backend.",
-			hint:    "Check that your VM backend is up to date and retry.",
-			detail:  err.Error(),
-			cause:   err,
-		}
-	}
-	return machines, nil
 }
 
 func useColor(w io.Writer) bool {
@@ -71,13 +40,13 @@ func useColor(w io.Writer) bool {
 	return ok && term.IsTerminal(int(f.Fd()))
 }
 
-func printMachines(w io.Writer, machines []machine, color bool) error {
+func printMachines(w io.Writer, machines []backend.VM, color bool) error {
 	if len(machines) == 0 {
 		_, err := fmt.Fprintln(w, "No VMs found.")
 		return err
 	}
 
-	groups := make(map[string][]machine)
+	groups := make(map[string][]backend.VM)
 	for _, m := range machines {
 		groups[m.State] = append(groups[m.State], m)
 	}

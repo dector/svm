@@ -11,12 +11,14 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"svm/internal/backend"
+
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 )
 
-func selectMachine(ctx context.Context, cmd *cli.Command, machines []machine) (name string, err error) {
+func selectMachine(ctx context.Context, cmd *cli.Command, machines []backend.VM) (name string, err error) {
 	usage := fmt.Sprintf("svm %s <name>", cmd.Name)
 	title := "Start a VM"
 	if cmd.Name == "shell" {
@@ -52,7 +54,7 @@ func selectMachine(ctx context.Context, cmd *cli.Command, machines []machine) (n
 	}
 
 	// Sort a copy: the caller's list and original names remain unchanged.
-	machines = append([]machine(nil), machines...)
+	machines = append([]backend.VM(nil), machines...)
 	sort.SliceStable(machines, func(i, j int) bool {
 		if (machines[i].State == "running") != (machines[j].State == "running") {
 			return machines[i].State == "running"

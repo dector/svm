@@ -1,12 +1,12 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
-	"os/exec"
 	"strings"
+
+	"svm/internal/backend"
 )
 
 type commandError struct {
@@ -20,28 +20,29 @@ type commandError struct {
 func (e *commandError) Error() string { return e.message }
 func (e *commandError) Unwrap() error { return e.cause }
 
-func smolvmError(ctx context.Context, message string, cause error, stderr string) error {
-	if ctx.Err() != nil {
-		return &commandError{message: "Operation canceled.", cause: ctx.Err()}
+func backendError(message string, cause error) error {
+	var failure *backend.Error
+	if !errors.As(cause, &failure) {
+		return &commandError{message: message, detail: cause.Error(), cause: cause}
 	}
-	if errors.Is(cause, exec.ErrNotFound) {
-		return &commandError{
-			message: "Could not find the VM backend.",
-			hint:    "Install the VM backend and make sure it is on your PATH.",
-			cause:   cause,
-		}
-	}
-	detail := strings.TrimSpace(stderr)
-	var exitError *exec.ExitError
-	if detail == "" && !errors.As(cause, &exitError) {
-		detail = cause.Error()
-	}
-	return &commandError{
+	friendly := &commandError{
 		message: message,
 		hint:    "Run `svm ls` to check your VMs and retry.",
-		detail:  detail,
+		detail:  failure.Detail,
 		cause:   cause,
 	}
+	switch failure.Kind {
+	case backend.Canceled:
+		friendly.message = "Operation canceled."
+		friendly.hint = ""
+	case backend.Unavailable:
+		friendly.message = "Could not find the VM backend."
+		friendly.hint = "Install the VM backend and make sure it is on your PATH."
+	case backend.InvalidResponse:
+		friendly.message = "Could not read the VM list returned by the backend."
+		friendly.hint = "Check that your VM backend is up to date and retry."
+	}
+	return friendly
 }
 
 // PrintError renders errors consistently, with color only on supported terminals.

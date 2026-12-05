@@ -1,23 +1,23 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"os/exec"
 	"strings"
+
+	"svm/internal/backend"
 
 	"github.com/urfave/cli/v3"
 )
 
-func machineStateCommand(name, action, targetState string) *cli.Command {
+func machineStateCommand(vmBackend backend.Backend, name, action, targetState string) *cli.Command {
 	command := &cli.Command{
 		Name:      name,
 		Usage:     fmt.Sprintf("%s a VM if it is not already %s", strings.ToUpper(action[:1])+action[1:], targetState),
 		ArgsUsage: "<name>",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if name == "up" && cmd.Bool("new") {
-				return createMachine(ctx, cmd)
+				return createMachine(ctx, cmd, vmBackend)
 			}
 			if cmd.Args().Len() > 1 {
 				return &commandError{
@@ -35,9 +35,9 @@ func machineStateCommand(name, action, targetState string) *cli.Command {
 					return err
 				}
 			}
-			machines, err := listMachines(ctx)
+			machines, err := vmBackend.List(ctx)
 			if err != nil {
-				return err
+				return backendError("Could not list VMs.", err)
 			}
 			if name == "up" && strings.TrimSpace(machineName) == "" {
 				machineName, err = selectMachine(ctx, cmd, machines)
@@ -64,7 +64,15 @@ func machineStateCommand(name, action, targetState string) *cli.Command {
 				}
 			}
 
-			return runMachine(ctx, cmd, action, machineName)
+			if name == "up" {
+				err = vmBackend.Start(ctx, machineName, commandStreams(cmd))
+			} else {
+				err = vmBackend.Stop(ctx, machineName, commandStreams(cmd))
+			}
+			if err != nil {
+				return backendError(fmt.Sprintf("Could not %s VM %q.", action, machineName), err)
+			}
+			return nil
 		},
 	}
 	if name == "up" {
@@ -76,15 +84,6 @@ func machineStateCommand(name, action, targetState string) *cli.Command {
 	return command
 }
 
-func runMachine(ctx context.Context, cmd *cli.Command, action, machineName string, options ...string) error {
-	args := append([]string{"machine", action, "--name", machineName}, options...)
-	process := exec.CommandContext(ctx, "smolvm", args...)
-	process.Stdout = cmd.Writer
-	var stderr bytes.Buffer
-	process.Stderr = &stderr
-	if err := process.Run(); err != nil {
-		return smolvmError(ctx, fmt.Sprintf("Could not %s VM %q.", action, machineName), err, stderr.String())
-	}
-	_, err := fmt.Fprint(cmd.ErrWriter, stderr.String())
-	return err
+func commandStreams(cmd *cli.Command) backend.Streams {
+	return backend.Streams{Stdin: cmd.Reader, Stdout: cmd.Writer, Stderr: cmd.ErrWriter}
 }

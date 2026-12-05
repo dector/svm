@@ -3,13 +3,14 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strings"
+
+	"svm/internal/backend"
 
 	"github.com/urfave/cli/v3"
 )
 
-func shellCommand() *cli.Command {
+func shellCommand(vmBackend backend.Backend) *cli.Command {
 	return &cli.Command{
 		Name:      "shell",
 		Usage:     "Open a shell in a VM",
@@ -39,9 +40,9 @@ func shellCommand() *cli.Command {
 				directory = cmd.String("at")
 			}
 			prompt := inputPrompt{cmd: cmd}
-			machines, err := listMachines(ctx)
+			machines, err := vmBackend.List(ctx)
 			if err != nil {
-				return err
+				return backendError("Could not list VMs.", err)
 			}
 			if strings.TrimSpace(name) == "" {
 				name, err = selectMachine(ctx, cmd, machines)
@@ -49,7 +50,7 @@ func shellCommand() *cli.Command {
 					return err
 				}
 			}
-			var target *machine
+			var target *backend.VM
 			for i := range machines {
 				if machines[i].Name == name {
 					target = &machines[i]
@@ -69,27 +70,15 @@ func shellCommand() *cli.Command {
 				if !start {
 					return nil
 				}
-				if err := runMachine(ctx, cmd, "start", name); err != nil {
-					return err
+				if err := vmBackend.Start(ctx, name, commandStreams(cmd)); err != nil {
+					return backendError(fmt.Sprintf("Could not start VM %q.", name), err)
 				}
 			default:
 				return &commandError{message: fmt.Sprintf("VM %q is %s, not running.", name, target.State), hint: hint}
 			}
 
-			// Pass the directory as an argument, never as shell source. Resolve HOME
-			// inside the VM, and only open a shell if changing directory succeeds.
-			process := exec.CommandContext(ctx, "smolvm", "machine", "exec", "--name", name,
-				"-i", "-t", "--", "/bin/sh", "-c", `cd -- "${1:-"$HOME"}" || exit
-if command -v bash >/dev/null 2>&1; then
-	exec bash -i
-fi
-exec /bin/sh -i`,
-				"svm-shell", directory)
-			process.Stdin = cmd.Reader
-			process.Stdout = cmd.Writer
-			process.Stderr = cmd.ErrWriter
-			if err := process.Run(); err != nil {
-				return smolvmError(ctx, fmt.Sprintf("Shell in VM %q exited unsuccessfully.", name), err, "")
+			if err := vmBackend.Shell(ctx, name, directory, commandStreams(cmd)); err != nil {
+				return backendError(fmt.Sprintf("Shell in VM %q exited unsuccessfully.", name), err)
 			}
 			return nil
 		},
