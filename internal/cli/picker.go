@@ -53,7 +53,12 @@ func selectMachine(ctx context.Context, cmd *cli.Command, machines []machine) (n
 
 	// Sort a copy: the caller's list and original names remain unchanged.
 	machines = append([]machine(nil), machines...)
-	sort.SliceStable(machines, func(i, j int) bool { return machines[i].Name < machines[j].Name })
+	sort.SliceStable(machines, func(i, j int) bool {
+		if (machines[i].State == "running") != (machines[j].State == "running") {
+			return machines[i].State == "running"
+		}
+		return machines[i].Name < machines[j].Name
+	})
 	state, err := term.MakeRaw(int(input.Fd()))
 	if err != nil {
 		return "", &commandError{message: "Could not open the VM picker.", cause: err, detail: err.Error()}
