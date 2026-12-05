@@ -13,15 +13,32 @@ func shellCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "shell",
 		Usage:     "Open a shell in a virtual machine",
-		ArgsUsage: "<name> [directory]",
+		ArgsUsage: "[name] [directory]",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "at", Usage: "Open the shell in this directory inside the VM"},
+		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			const usage = "svm shell <name> [directory]"
+			const usage = "svm shell [name] [directory | --at <directory>]"
 			const hint = "Run `svm ls` to see available VMs."
 			if cmd.Args().Len() > 2 {
 				return &commandError{message: "Expected a VM name and an optional directory.", usage: usage}
 			}
-			prompt := inputPrompt{cmd: cmd}
 			name := cmd.Args().First()
+			directory := cmd.Args().Get(1)
+			if strings.HasPrefix(name, "/") || strings.HasPrefix(name, "~") {
+				if cmd.Args().Len() > 1 || cmd.IsSet("at") {
+					return &commandError{message: "Specify only one directory when omitting the VM name.", usage: usage}
+				}
+				directory = name
+				name = ""
+			}
+			if cmd.IsSet("at") {
+				if cmd.Args().Len() > 1 {
+					return &commandError{message: "Use either --at or a positional directory, not both.", usage: usage}
+				}
+				directory = cmd.String("at")
+			}
+			prompt := inputPrompt{cmd: cmd}
 			machines, err := listMachines(ctx)
 			if err != nil {
 				return err
@@ -67,7 +84,7 @@ if command -v bash >/dev/null 2>&1; then
 	exec bash -i
 fi
 exec /bin/sh -i`,
-				"svm-shell", cmd.Args().Get(1))
+				"svm-shell", directory)
 			process.Stdin = cmd.Reader
 			process.Stdout = cmd.Writer
 			process.Stderr = cmd.ErrWriter
@@ -82,7 +99,7 @@ exec /bin/sh -i`,
 func confirmMachineStart(prompt *inputPrompt, name string) (bool, error) {
 	label := fmt.Sprintf("VM %q is stopped. Start it? [y/n]", name)
 	for {
-		answer, err := prompt.required("", label, "svm shell <name> [directory]",
+		answer, err := prompt.required("", label, "svm shell [name] [directory | --at <directory>]",
 			fmt.Sprintf("Start the VM first with `svm up %q`.", name))
 		if err != nil {
 			return false, err
