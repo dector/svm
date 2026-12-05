@@ -12,7 +12,7 @@ import (
 func shellCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "shell",
-		Usage:     "Open Bash in a virtual machine",
+		Usage:     "Open a shell in a virtual machine",
 		ArgsUsage: "<name> [directory]",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			const usage = "svm shell <name> [directory]"
@@ -60,9 +60,13 @@ func shellCommand() *cli.Command {
 			}
 
 			// Pass the directory as an argument, never as shell source. Resolve HOME
-			// inside the VM, and only open Bash if changing directory succeeds.
+			// inside the VM, and only open a shell if changing directory succeeds.
 			process := exec.CommandContext(ctx, "smolvm", "machine", "exec", "--name", name,
-				"-i", "-t", "--", "bash", "-c", `cd -- "${1:-"$HOME"}" && exec bash -i`,
+				"-i", "-t", "--", "/bin/sh", "-c", `cd -- "${1:-"$HOME"}" || exit
+if command -v bash >/dev/null 2>&1; then
+	exec bash -i
+fi
+exec /bin/sh -i`,
 				"svm-shell", cmd.Args().Get(1))
 			process.Stdin = cmd.Reader
 			process.Stdout = cmd.Writer
