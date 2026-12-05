@@ -25,7 +25,7 @@ func selectMachine(ctx context.Context, cmd *cli.Command, machines []backend.VM)
 		title = "Open a shell"
 	} else if cmd.Name == "repl" {
 		title = "Open a REPL"
-	} else if cmd.Name == "features" {
+	} else if cmd.Name == "features" || cmd.Name == "ff" {
 		title = "View enabled features"
 	} else if cmd.Name == "mount" {
 		title = "Mount a directory"
