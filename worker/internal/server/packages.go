@@ -23,8 +23,11 @@ func installPackages(ctx context.Context, packages []execution.Package) (executi
 		return execution.Result{}, err
 	}
 	installName, queryName := "apt-get", "dpkg-query"
-	if manager == "dnf" {
+	switch manager {
+	case "dnf":
 		installName, queryName = "dnf", "rpm"
+	case "apk":
+		installName, queryName = "apk", "apk"
 	}
 	installer, err := exec.LookPath(installName)
 	if err != nil {
@@ -51,6 +54,9 @@ func installPackages(ctx context.Context, packages []execution.Package) (executi
 		return execution.Result{}, fmt.Errorf("installing missing packages requires root (effective UID 0); implicit sudo is not supported")
 	}
 	options := []string{installer, "install", "-y"}
+	if manager == "apk" {
+		options = []string{installer, "add"}
+	}
 	var env []string
 	if manager == "apt" {
 		if err := validateAPTNames(ctx, missing); err != nil {
@@ -103,7 +109,7 @@ func resolvePackages(manager string, packages []execution.Package) ([]string, er
 		if pkg.Manager == "" {
 			native = canonicalPackages[pkg.Name][manager]
 			if len(native) == 0 {
-				return nil, fmt.Errorf("unknown canonical package %q: use apt:<exact-name> or dnf:<exact-name> for a native package", pkg.Name)
+				return nil, fmt.Errorf("unknown canonical package %q: use apt:<exact-name>, dnf:<exact-name>, or apk:<exact-name> for a native package", pkg.Name)
 			}
 		}
 		for _, name := range native {
@@ -121,8 +127,11 @@ func resolvePackages(manager string, packages []execution.Package) ([]string, er
 
 func packageInstalled(ctx context.Context, manager, query, name string) (bool, error) {
 	argv := []string{query, "-W", "-f=${db:Status-Status}", "--", name}
-	if manager == "dnf" {
+	switch manager {
+	case "dnf":
 		argv = []string{query, "-q", "--quiet", "--", name}
+	case "apk":
+		argv = []string{query, "info", "--installed", "--", name}
 	}
 	result, err := executeCommand(ctx, argv, nil)
 	if err != nil {
@@ -132,7 +141,7 @@ func packageInstalled(ctx context.Context, manager, query, name string) (bool, e
 	case 1:
 		return false, nil
 	case 0:
-		if manager == "dnf" {
+		if manager == "dnf" || manager == "apk" {
 			return true, nil
 		}
 		switch strings.TrimSpace(result.Stdout) {
@@ -174,6 +183,8 @@ func detectPackageManager() (string, error) {
 func packageManagerForOS(id, idLike string) (string, error) {
 	lookup := func(id string) string {
 		switch id {
+		case "alpine":
+			return "apk"
 		case "debian", "ubuntu":
 			return "apt"
 		case "fedora", "rhel", "centos", "rocky", "almalinux":
@@ -184,15 +195,12 @@ func packageManagerForOS(id, idLike string) (string, error) {
 	if manager := lookup(id); manager != "" {
 		return manager, nil
 	}
-	// Alpine is explicitly unsupported even if it advertises another family.
-	if id != "alpine" {
-		for _, family := range strings.Fields(idLike) {
-			if manager := lookup(family); manager != "" {
-				return manager, nil
-			}
+	for _, family := range strings.Fields(idLike) {
+		if manager := lookup(family); manager != "" {
+			return manager, nil
 		}
 	}
-	return "", fmt.Errorf("unsupported guest OS %q (ID_LIKE=%q): package installation requires apt or dnf", id, idLike)
+	return "", fmt.Errorf("unsupported guest OS %q (ID_LIKE=%q): package installation requires apt, dnf, or apk", id, idLike)
 }
 
 // Parse os-release assignments as data, never as shell commands. Expansion and

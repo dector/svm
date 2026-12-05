@@ -46,14 +46,15 @@ const help = `Commands:
 
 Examples:
   pkg i git curl
+  pkg i apk-> git curl apk:jq
   pkg install git dnf:curl apt:jq
   pkg i git dnf-> foo apt:bar baz apt-> qux
 
 Bare names are canonical; only the worker knows their mappings.
-Manager prefixes (apt:name, dnf:name) use exact native names for one package.
-Markers (apt->, dnf->) persist for subsequent bare names; a prefix overrides
+Manager prefixes (apt:name, dnf:name, apk:name) use exact native names for one package.
+Markers (apt->, dnf->, apk->) persist for subsequent bare names; a prefix overrides
 only its own package (baz above still uses dnf). A manager must match the guest;
-mixing apt and dnf rejects the entire request. Mixed examples show syntax only.
+mixing managers rejects the entire request. Mixed examples show syntax only.
 No shell expansion is done.
 `
 

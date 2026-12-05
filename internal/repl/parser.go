@@ -105,8 +105,8 @@ func parseInstall(args []string) (execution.Request, error) {
 	for _, arg := range args[2:] {
 		if strings.HasSuffix(arg, "->") {
 			manager = strings.TrimSuffix(arg, "->")
-			if manager != "apt" && manager != "dnf" {
-				return execution.Request{}, fmt.Errorf("unsupported package manager %q (use apt or dnf)", manager)
+			if manager != "apt" && manager != "dnf" && manager != "apk" {
+				return execution.Request{}, fmt.Errorf("unsupported package manager %q (use apt, dnf, or apk)", manager)
 			}
 			pendingMarker = true
 			continue

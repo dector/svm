@@ -39,8 +39,8 @@ func (r Request) Validate() error {
 			return fmt.Errorf("package installation requires at least one package")
 		}
 		for _, p := range r.Install.Packages {
-			if p.Manager != "" && p.Manager != "apt" && p.Manager != "dnf" {
-				return fmt.Errorf("unsupported package manager %q (use apt or dnf)", p.Manager)
+			if p.Manager != "" && p.Manager != "apt" && p.Manager != "dnf" && p.Manager != "apk" {
+				return fmt.Errorf("unsupported package manager %q (use apt, dnf, or apk)", p.Manager)
 			}
 			if !validPackageName(p.Name) {
 				return fmt.Errorf("invalid package name %q: use a name, not an option, pattern, or path", p.Name)
