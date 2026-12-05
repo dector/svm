@@ -95,6 +95,16 @@ func managerMarkerPrefix(word string) bool {
 	return true
 }
 
+func parsePackage(args []string) (execution.Request, error) {
+	if len(args) == 2 && args[1] == "list" {
+		return execution.Request{List: &execution.ListRequest{}}, nil
+	}
+	if len(args) >= 2 && (args[1] == "i" || args[1] == "install") {
+		return parseInstall(args)
+	}
+	return execution.Request{}, fmt.Errorf("Usage: pkg install|i <packages...> | pkg list")
+}
+
 func parseInstall(args []string) (execution.Request, error) {
 	if len(args) < 3 || (args[1] != "i" && args[1] != "install") {
 		return execution.Request{}, fmt.Errorf("Usage: pkg install|i <package|manager:package|manager-> ...>")

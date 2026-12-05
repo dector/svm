@@ -156,6 +156,9 @@ func execute(ctx context.Context, request execution.Request) (execution.Result, 
 	if err := request.Validate(); err != nil {
 		return execution.Result{}, err
 	}
+	if request.List != nil {
+		return listPackages(), nil
+	}
 	if request.Install != nil {
 		return installPackages(ctx, request.Install.Packages)
 	}

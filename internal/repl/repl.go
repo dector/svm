@@ -43,6 +43,7 @@ const help = `Commands:
   exit                         Leave the REPL
   exec <argv>                  Execute a program directly
   pkg install|i <packages...>   Ensure packages are installed
+  pkg list                     List canonical packages and native mappings
 
 Examples:
   pkg i git curl
@@ -152,7 +153,7 @@ func Run(ctx context.Context, executor execution.Executor, input io.Reader, stdo
 			}
 			request = execution.Request{Argv: args[1:]}
 		case "pkg":
-			request, err = parseInstall(args)
+			request, err = parsePackage(args)
 			if err != nil {
 				diagnostic = err.Error() + "\n"
 			}

@@ -7,12 +7,15 @@ import (
 	"fmt"
 )
 
-// Request contains exactly one operation: direct argv execution or portable
-// package installation. Neither operation interprets shell syntax.
+// Request contains exactly one operation. No operation interprets shell syntax.
 type Request struct {
 	Argv    []string        `json:"argv,omitempty"`
 	Install *InstallRequest `json:"install,omitempty"`
+	List    *ListRequest    `json:"list,omitempty"`
 }
+
+// ListRequest lists canonical packages and their native mappings.
+type ListRequest struct{}
 
 // InstallRequest ensures that every requested package is installed. Adapters
 // validate the entire list before mutation; package manager failures can still
@@ -31,6 +34,22 @@ type Package struct {
 
 // Validate checks request shape without inspecting the target OS.
 func (r Request) Validate() error {
+	operations := 0
+	if len(r.Argv) != 0 {
+		operations++
+	}
+	if r.Install != nil {
+		operations++
+	}
+	if r.List != nil {
+		operations++
+	}
+	if operations != 1 {
+		return fmt.Errorf("request must contain exactly one operation")
+	}
+	if r.List != nil {
+		return nil
+	}
 	if r.Install != nil {
 		if len(r.Argv) != 0 {
 			return fmt.Errorf("request must contain exactly one operation")
